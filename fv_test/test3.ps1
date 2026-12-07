@@ -51,6 +51,6 @@ Get-Items -Path 'syncs' | Select-Object `
         if ($a) { $a.group_id }
     }},
     @{Name='Sync ID';Expression={$_.id}},
-    label, status, activation_id |
+    label, status, paused, activation_id |
     Sort-Object Activation, label |
     Format-Table -AutoSize -Wrap
