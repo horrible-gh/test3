@@ -40,7 +40,7 @@ Get-Items -Path 'activations' | ForEach-Object {
 }
 
 Get-Items -Path 'syncs' | ForEach-Object {
-    $a = $activations[$_.activation_id]
+    $a = if ($_.activation_id) { $activations[$_.activation_id] }
     $source = if ($a) { $a.source }
     [pscustomobject]@{
         Source = if ($source -and $source.name) { $source.name } else { 'Unknown' }
