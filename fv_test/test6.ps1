@@ -44,16 +44,32 @@ Get-Items -Path 'activations' | ForEach-Object {
 }
 
 Get-Items -Path 'syncs' | ForEach-Object {
-    $a = if ($_.activation_id) { $activations[$_.activation_id] }
-    $source = if ($a) { $a.source }
+    # Compute values first: Windows PowerShell 5.1 cannot parse an if without
+    # else as a hashtable value (it looks past the newline for an else).
+    $a = $null
+    if ($_.activation_id) { $a = $activations[$_.activation_id] }
+
+    $sourceName = 'Unknown'
+    $sourceType = $null
+    $activationName = $_.activation_id
+    $groupId = $null
+    if ($a) {
+        $activationName = $a.name
+        $groupId = $a.group_id
+        if ($a.source) {
+            if ($a.source.name) { $sourceName = $a.source.name }
+            $sourceType = $a.source.type
+        }
+    }
+
     [pscustomobject]@{
-        Source = if ($source -and $source.name) { $source.name } else { 'Unknown' }
-        SourceType = if ($source) { $source.type }
-        Activation = if ($a) { $a.name } else { $_.activation_id }
+        Source = $sourceName
+        SourceType = $sourceType
+        Activation = $activationName
         SyncId = $_.id
         Label = $_.label
         Status = $_.status
-        GroupId = if ($a) { $a.group_id }
+        GroupId = $groupId
         Paused = $_.paused
     }
 } | Sort-Object Source, Activation, Label | Format-Table -AutoSize -Wrap
