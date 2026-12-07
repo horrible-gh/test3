@@ -23,7 +23,12 @@ if ($Id -le 0) {
 if ($Id -le 0) { throw 'Invalid Sync ID' }
 
 $sync = (Invoke-RestMethod -Method Get -Uri "$base/syncs/$Id" -Headers $headers).data
-$sync | Select-Object id, label, activation_id, status | Format-List
+$sync | Select-Object id, label, activation_id, status, paused | Format-List
+
+if ($sync.paused) {
+    Write-Host 'Sync is paused. No changes made. Select an enabled test sync.'
+    return
+}
 
 if ((Read-Host 'Confirm this is an authorized test sync. Type START to trigger') -cne 'START') {
     Write-Host 'Canceled. No changes made.'
