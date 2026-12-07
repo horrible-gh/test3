@@ -2,7 +2,9 @@
 param(
     [string]$Token,
     [ValidateSet('US','EU')]
-    [string]$Region = 'US'
+    [string]$Region = 'US',
+    # Optional override, e.g. http://localhost:8765/api/v2 for the local mock.
+    [string]$BaseUrl
 )
 
 $ErrorActionPreference = 'Stop'
@@ -11,7 +13,9 @@ if ([string]::IsNullOrWhiteSpace($Token)) {
     $Token = [System.Net.NetworkCredential]::new('', $secureToken).Password
 }
 
-$base = if ($Region -eq 'EU') {
+$base = if ($BaseUrl) {
+    $BaseUrl.TrimEnd('/')
+} elseif ($Region -eq 'EU') {
     'https://app-eu.getcensus.com/api/v2'
 } else {
     'https://app.getcensus.com/api/v2'
