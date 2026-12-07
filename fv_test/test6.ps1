@@ -1,5 +1,9 @@
 # Read-only API test.
-param([string]$Token)
+param(
+    [string]$Token,
+    [ValidateSet('US','EU')]
+    [string]$Region = 'US'
+)
 
 $ErrorActionPreference = 'Stop'
 if ([string]::IsNullOrWhiteSpace($Token)) {
@@ -7,7 +11,11 @@ if ([string]::IsNullOrWhiteSpace($Token)) {
     $Token = [System.Net.NetworkCredential]::new('', $secureToken).Password
 }
 
-$base = 'https://app.getcensus.com/api/v2'
+$base = if ($Region -eq 'EU') {
+    'https://app-eu.getcensus.com/api/v2'
+} else {
+    'https://app.getcensus.com/api/v2'
+}
 $headers = @{
     Authorization = "Bearer $($Token.Trim())"
     Accept = 'application/json'
@@ -17,19 +25,15 @@ function Get-Items {
     param([string]$Path)
     $page = 1
     do {
-        $r = Invoke-RestMethod -Uri "$base/${Path}?page=$page&per_page=100" -Headers $headers
+        $r = Invoke-RestMethod -Method Get -Uri "$base/${Path}?page=$page&per_page=100" -Headers $headers
         if ($r.status -ne 'success') { throw "Request failed: $Path" }
         $r.data
         $page = $r.pagination.next_page
     } while ($page)
 }
 
-$sources = @{}
-$r = Invoke-RestMethod -Uri "$base/sources" -Headers $headers
-foreach ($source in $r.data) {
-    if ($source.group_id) { $sources[$source.group_id] = $source }
-}
-
+# Each activation already carries its own source (id, name, type),
+# so no separate /sources lookup by group_id is needed.
 $activations = @{}
 Get-Items -Path 'activations' | ForEach-Object {
     $activations[$_.id] = $_
@@ -37,15 +41,15 @@ Get-Items -Path 'activations' | ForEach-Object {
 
 Get-Items -Path 'syncs' | ForEach-Object {
     $a = $activations[$_.activation_id]
-    $g = if ($a) { $a.group_id }
-    $source = if ($g) { $sources[$g] }
+    $source = if ($a) { $a.source }
     [pscustomobject]@{
-        Source = if ($source) { $source.name } else { 'Unknown' }
+        Source = if ($source -and $source.name) { $source.name } else { 'Unknown' }
         SourceType = if ($source) { $source.type }
         Activation = if ($a) { $a.name } else { $_.activation_id }
         SyncId = $_.id
         Label = $_.label
-        GroupId = $g
+        Status = $_.status
+        GroupId = if ($a) { $a.group_id }
         Paused = $_.paused
     }
 } | Sort-Object Source, Activation, Label | Format-Table -AutoSize -Wrap
